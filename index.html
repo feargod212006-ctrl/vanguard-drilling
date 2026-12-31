@@ -3401,6 +3401,33 @@ function exportCSV(){
  const csv=rows.map(row=>row.map(v=>'"'+String(v||'').replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"').join(',')).join('\r\n');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='application-statuses.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
+      async function submitApplication(answers, reference) {
+  const summary = Object.entries(answers || {})
+    .filter(([k]) => !k.startsWith('password'))
+    .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : v}`)
+    .join('\n')
+    .slice(0, 8000);
+
+  const response = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      service_id: 'service_ijnx6m5',
+      template_id: 'template_zu2s0vl',
+      user_id: 'aAT4T-ll_1Ic2WjRc',
+      template_params: {
+        form_name: 'Vanguard Drilling Co. candidate application',
+        reference,
+        applicant_name: answers?.name || answers?.full_name || '',
+        email: answers?.email || '',
+        phone: answers?.phone || '',
+        role: answers?.role || answers?.position || '',
+        summary
+      }
+    })
+  });
+  if (!response.ok) throw Error('Unable to submit application. Please try again.');
+}
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-open],[data-policy],[data-step],[data-action],[data-record]');if(!b)return;e.preventDefault();
  const d=b.dataset;
@@ -3414,7 +3441,7 @@ document.addEventListener('click',e=>{
  if(a==='confirmation')return confirmation(profile.application);
  if(a==='export')return exportCSV();
  if(a==='admin-refresh')return adminDashboard();
- run(async()=>{
+ 
  if(a==='save'){portalUnavailable()}
  if(a==='dashboard'){if(dirty)portalUnavailable();dashboard()}
  if(a==='refresh'){portalUnavailable()}
@@ -3436,10 +3463,9 @@ document.addEventListener('submit',e=>{
  const obj=data(f),id=f.id;
  if(id==='questions')return go(step+1);
  if(id==='register-form'&&obj.password!==obj.confirm){f.elements.confirm.setCustomValidity('Passwords must match.');f.elements.confirm.reportValidity();return}
- run(async()=>{
- if(id==='contact-form'){await submitEnquiry(f);f.reset();msg('Your enquiry has been received. Thank you.',true,f)}
- },id==='contact-form'?f:body)
-});
+  const reference = 'VG-' + Date.now().toString(36).toUpperCase();
+  if(id==='contact-form')return run(async()=>{ await submitEnquiry(f);f.reset();msg('Your enquiry has been received. Thank you.',true,f); },f);
+  return run(async()=>{ await submitApplication(answers, reference); profile.application={reference,submittedAt:new Date().toISOString(),status:'Submitted'}; confirmation(profile.application); },f);
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
 if(location.hash==='#administration')open('admin');
 })();
