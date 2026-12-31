@@ -3458,14 +3458,32 @@ body.addEventListener('input',e=>{
  if(el.closest('#questions')&&el.name){answers[el.name]=el.value;el.setCustomValidity('');dirty=true;progress()}
  if(el.name==='confirm'||el.name==='password'){$('[name=confirm]',body)?.setCustomValidity('')}
 });
-document.addEventListener('submit',e=>{
- const f=e.target;if(!f.closest('#portal-dialog')&&f.id!=='contact-form')return;e.preventDefault();
- const obj=data(f),id=f.id;
- if(id==='questions')return go(step+1);
- if(id==='register-form'&&obj.password!==obj.confirm){f.elements.confirm.setCustomValidity('Passwords must match.');f.elements.confirm.reportValidity();return}
+document.addEventListener('submit', e => {
+  const f = e.target;
+  if (!(f instanceof HTMLFormElement)) return;
+  if (!f.closest('#portal-dialog') && f.id !== 'contact-form') return;
+  e.preventDefault();
+  const obj = data(f), id = f.id;
+  if (id === 'questions') return go(step + 1);
+  if (id === 'register-form' && obj.password !== obj.confirm) {
+    f.elements.confirm.setCustomValidity('Passwords must match.');
+    f.elements.confirm.reportValidity();
+    return;
+  }
   const reference = 'VG-' + Date.now().toString(36).toUpperCase();
-  if(id==='contact-form')return run(async()=>{ await submitEnquiry(f);f.reset();msg('Your enquiry has been received. Thank you.',true,f); },f);
-  return run(async()=>{ await submitApplication(answers, reference); profile.application={reference,submittedAt:new Date().toISOString(),status:'Submitted'}; confirmation(profile.application); },f);
+  if (id === 'contact-form') {
+    return run(async () => {
+      await submitEnquiry(f);
+      f.reset();
+      msg('Your enquiry has been received. Thank you.');
+    });
+  }
+  return run(async () => {
+    await submitApplication(answers, reference);
+    profile.application = { reference, submittedAt: new Date().toISOString(), status: 'Submitted' };
+    confirmation(profile.application);
+  });
+});
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
 if(location.hash==='#administration')open('admin');
 })();
